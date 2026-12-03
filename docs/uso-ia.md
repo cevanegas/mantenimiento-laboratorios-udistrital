@@ -1,6 +1,6 @@
 # Registro de Uso de Herramientas de IA
 
-En cumplimiento del Resultado de Aprendizaje RA6, se deja constancia del uso asistido de inteligencia artificial durante el desarrollo del proyecto:
+Se deja constancia del uso asistido de inteligencia artificial durante el desarrollo del proyecto:
 
 | Tarea asistida | Revisión realizada por el equipo | Prueba de verificación aplicada |
 | :--- | :--- | :--- |
