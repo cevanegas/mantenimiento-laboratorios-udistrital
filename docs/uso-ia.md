@@ -1,4 +1,4 @@
-# Registro de Uso de Herramientas de IA (RA6)
+# Registro de Uso de Herramientas de IA
 
 En cumplimiento del Resultado de Aprendizaje RA6, se deja constancia del uso asistido de inteligencia artificial durante el desarrollo del proyecto:
 
