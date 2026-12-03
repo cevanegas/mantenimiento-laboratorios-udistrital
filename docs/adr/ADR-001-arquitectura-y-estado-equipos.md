@@ -29,7 +29,7 @@ El sistema atiende a tres perfiles en laboratorios universitarios:
 
 ## 3. Decisión adoptada
 
-Se adopta la **Alternativa C (Modelo Híbrido Transaccional)**:
+Se adopta  **Modelo Híbrido Transaccional**:
 - **Escritura atómica:** Cada cambio de estado actualiza `ordenes`, actualiza `equipos.estado_actual` e inserta un evento inmutable en `bitacora_ordenes` dentro de una única transacción en PostgreSQL.
 - **Asignación simultánea:** Dos coordinadores intentando asignar la misma orden ejecutan `SELECT ... FOR UPDATE` sobre la fila de la orden. El primero realiza la transición `abierta -> asignada`; el segundo recibe `409 Conflict` porque el estado ya cambió.
 - **Cierre repetido (Idempotencia):** Si un técnico o la red reenvía `PATCH /ordenes/{id}/cerrar`, la API detecta que el estado ya es `cerrada` y responde `200 OK` con `procesado: false`. Como segunda línea de defensa, el índice `uq_bitacora_cierre_unico` en PostgreSQL impide físicamente dos cierres para el mismo `orden_id`.
