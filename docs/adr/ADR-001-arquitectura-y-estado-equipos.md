@@ -2,7 +2,7 @@
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-12-02
-- **Autore:** Carlos Eduardo Vanegas Gutiérrez (Grupo 4)
+- **Autore:** Carlos Eduardo Vanegas Gutiérrez 
 
 ## 1. Contexto y usuarios
 
