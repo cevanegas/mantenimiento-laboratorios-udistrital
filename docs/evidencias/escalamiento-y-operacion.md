@@ -1,4 +1,4 @@
-# Evidencias de Operación, Seguridad y Escalamiento (RA8 y RA9)
+# Evidencias de Operación, Seguridad y Escalamiento 
 
 ## 1. Indicador de servicio (SLI / SLO)
 - **SLI:** Porcentaje de respuestas exitosas (`HTTP 2xx`) en `/api/v1/laboratorios/{lab}/disponibilidad` y latencia `p95`.
