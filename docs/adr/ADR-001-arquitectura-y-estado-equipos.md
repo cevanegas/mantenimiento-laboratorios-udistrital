@@ -2,7 +2,7 @@
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-12-02
-- **Autores:** Carlos Eduardo Vanegas Gutiérrez, Santiago Sánchez Moya (Grupo 4)
+- **Autore:** Carlos Eduardo Vanegas Gutiérrez (Grupo 4)
 
 ## 1. Contexto y usuarios
 
