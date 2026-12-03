@@ -11,7 +11,7 @@ Aplicación web y API REST para la gestión de mantenimiento de equipos en labor
 
 ## Enlaces de documentación y evidencias
 
-- **Documento de Arquitectura y ADR (C4 + Secuencia UML):** [`docs/adr/ADR-001-arquitectura-y-estado-equipos.md`](docs/adr/ADR-001-arquitectura-y-estado-equipos.md)
+- **Documento de Arquitectura y ADR ( + Secuencia UML):** [`docs/adr/ADR-001-arquitectura-y-estado-equipos.md`](docs/adr/ADR-001-arquitectura-y-estado-equipos.md)
 - **Requisitos funcionales y no funcionales:** [`docs/requisitos.md`](docs/requisitos.md)
 - **Plan y matriz de pruebas (RA5):** [`docs/plan-pruebas.md`](docs/plan-pruebas.md)
 - **Registro de uso de IA (RA6):** [`docs/uso-ia.md`](docs/uso-ia.md)
