@@ -14,7 +14,7 @@
 | **PI-01** | Integración | RF-01..RF-04 | Flujo completo de ficha + vinculación + idempotencia | 3 equipos, falla `08:00`, asign. `08:15`, inicio `09:00`, cierre `10:30` (x2) | A las `09:30`: 2 disp / 1 en rep; final: 3 disp, `90m`/`150m`, `1` cierre en BD | Validado en PostgreSQL y API | Aprobado |
 | **PC-01** | Contrato | RA5 | Esquema OpenAPI de endpoints | `GET /openapi.json` | Presencia de `/salud`, `/api/v1/ordenes`, `/asignar`, `/iniciar`, `/cerrar`, `/disponibilidad` | Contrato válido `200 OK` | Aprobado |
 
-## 2. Plantilla de Resultados de Escalamiento (AWS Academy)
+## 2. Plantilla de Resultados de Escalamiento
 
 **Objetivo medible (SLO):** Latencia `p95 <= 300 ms` y tasa de errores `< 1%` con mezcla 70% consultas / 30% escrituras durante 30 segundos por corrida.
 
