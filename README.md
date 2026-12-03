@@ -2,7 +2,7 @@
 
 **Proyecto Final - Informática I (Especialización en Ingeniería de Software)**  
 **Universidad Distrital Francisco José de Caldas**  
-**Grupo 4:** Carlos Eduardo Vanegas Gutiérrez (`cevanegasg@udistrital.edu.co`) · Santiago Sánchez Moya (`sansanchezm@udistrital.edu.co`)  
+**Grupo 4:** Carlos Eduardo Vanegas Gutiérrez (`cevanegasg@udistrital.edu.co`)  
 **Versión:** `v1.0.0`
 
 Aplicación web y API REST para la gestión de mantenimiento de equipos en laboratorios universitarios. Permite a docentes reportar fallas, a la coordinación asignar órdenes y consultar la disponibilidad de equipos en cualquier instante (actual o pasado), y a los técnicos registrar el inicio y cierre de reparaciones diferenciando el tiempo de reparación del tiempo total fuera de servicio.
