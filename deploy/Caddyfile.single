@@ -1,0 +1,18 @@
+:8080 {
+    handle /api/* {
+        reverse_proxy api_a:8000
+    }
+    handle /salud {
+        reverse_proxy api_a:8000
+    }
+    handle /docs* {
+        reverse_proxy api_a:8000
+    }
+    handle /openapi.json {
+        reverse_proxy api_a:8000
+    }
+    handle {
+        root * /srv/frontend
+        file_server
+    }
+}

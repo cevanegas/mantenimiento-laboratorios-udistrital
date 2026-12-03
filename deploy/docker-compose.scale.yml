@@ -1,0 +1,18 @@
+services:
+  api_b:
+    build: ../api
+    container_name: mant-api-b
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      REPLICA_ID: api_b
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  caddy:
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../frontend:/srv/frontend:ro
+    depends_on:
+      - api_a
+      - api_b

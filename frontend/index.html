@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mantenimiento de Laboratorios Universitarios</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f4f6f9; color: #1f2937; }
+    header { background: #1e3a5f; color: #fff; padding: 1rem 2rem; }
+    main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .card { background: #fff; border-radius: 8px; padding: 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; font-size: 1.1rem; color: #1e3a5f; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.5rem; }
+    label { display: block; font-size: 0.85rem; margin-top: 0.6rem; font-weight: 600; }
+    input, select, textarea { width: 100%; box-sizing: border-box; padding: 0.45rem; margin-top: 0.25rem; border: 1px solid #cbd5e1; border-radius: 4px; }
+    button { margin-top: 0.8rem; background: #1e3a5f; color: #fff; border: none; padding: 0.55rem 1rem; border-radius: 4px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #2c5282; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 0.8rem; border-radius: 6px; overflow-x: auto; font-size: 0.8rem; }
+    .full { grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 style="margin:0; font-size:1.4rem;">Mantenimiento de Laboratorios Universitarios</h1>
+    <small>Docentes · Coordinación · Técnicos (Lab-Redes-1)</small>
+  </header>
+  <main>
+    <section class="card">
+      <h2>1. Docente: Reportar Falla</h2>
+      <label>ID Equipo</label><input id="rep_eq" type="number" value="1" />
+      <label>Tipo de falla</label><input id="rep_falla" value="No enciende fuente" />
+      <label>Prioridad</label>
+      <select id="rep_prio"><option value="alta">Alta</option><option value="critica">Crítica</option><option value="media">Media</option><option value="baja">Baja</option></select>
+      <label>Responsable</label><input id="rep_resp" value="docente_1" />
+      <label>Fecha y hora (ISO)</label><input id="rep_ts" value="2026-12-02T08:00:00" />
+      <button onclick="reportar()">Registrar Falla</button>
+    </section>
+
+    <section class="card">
+      <h2>2. Coordinación: Asignar Técnico</h2>
+      <label>ID Orden</label><input id="asig_id" type="number" value="1" />
+      <label>Técnico</label><input id="asig_tec" value="tecnico_1" />
+      <label>Responsable</label><input id="asig_resp" value="coord_1" />
+      <label>Fecha y hora (ISO)</label><input id="asig_ts" value="2026-12-02T08:15:00" />
+      <button onclick="asignar()">Asignar Orden</button>
+    </section>
+
+    <section class="card">
+      <h2>3. Técnico: Iniciar / Cerrar Reparación</h2>
+      <label>ID Orden</label><input id="tec_id" type="number" value="1" />
+      <label>Responsable</label><input id="tec_resp" value="tecnico_1" />
+      <label>Hora inicio (ISO)</label><input id="tec_ini" value="2026-12-02T09:00:00" />
+      <button onclick="iniciar()">Iniciar Reparación</button>
+      <label>Trabajo realizado</label><input id="tec_trab" value="Reemplazo de fuente ATX" />
+      <label>Hora cierre (ISO)</label><input id="tec_fin" value="2026-12-02T10:30:00" />
+      <button onclick="cerrar()">Cerrar Orden</button>
+    </section>
+
+    <section class="card full">
+      <h2>4. Coordinación: Consulta de Disponibilidad por Laboratorio y Fecha/Hora</h2>
+      <div style="display:flex; gap:1rem; flex-wrap:wrap; align-items:flex-end;">
+        <div><label>Laboratorio</label><input id="cons_lab" value="Lab-Redes-1" /></div>
+        <div><label>Fecha/Hora (vacío = actual)</label><input id="cons_ts" value="2026-12-02T09:30:00" /></div>
+        <button onclick="consultar()">Consultar Disponibilidad</button>
+      </div>
+      <pre id="salida">Esperando operación...</pre>
+    </section>
+  </main>
+
+  <script>
+    const out = (data) => document.getElementById("salida").textContent = JSON.stringify(data, null, 2);
+    async function callApi(url, method, body) {
+      const opts = { method, headers: { "Content-Type": "application/json" } };
+      if (body) opts.body = JSON.stringify(body);
+      const r = await fetch(url, opts);
+      out(await r.json());
+    }
+    const reportar = () => callApi("/api/v1/ordenes", "POST", {
+      equipo_id: +document.getElementById("rep_eq").value,
+      tipo_falla: document.getElementById("rep_falla").value,
+      prioridad: document.getElementById("rep_prio").value,
+      responsable: document.getElementById("rep_resp").value,
+      fecha_hora: document.getElementById("rep_ts").value || null
+    });
+    const asignar = () => callApi(`/api/v1/ordenes/${document.getElementById("asig_id").value}/asignar`, "PATCH", {
+      tecnico: document.getElementById("asig_tec").value,
+      responsable: document.getElementById("asig_resp").value,
+      fecha_hora: document.getElementById("asig_ts").value || null
+    });
+    const iniciar = () => callApi(`/api/v1/ordenes/${document.getElementById("tec_id").value}/iniciar`, "PATCH", {
+      responsable: document.getElementById("tec_resp").value,
+      fecha_hora: document.getElementById("tec_ini").value || null
+    });
+    const cerrar = () => callApi(`/api/v1/ordenes/${document.getElementById("tec_id").value}/cerrar`, "PATCH", {
+      responsable: document.getElementById("tec_resp").value,
+      trabajo_realizado: document.getElementById("tec_trab").value,
+      fecha_hora: document.getElementById("tec_fin").value || null
+    });
+    const consultar = () => {
+      const lab = encodeURIComponent(document.getElementById("cons_lab").value);
+      const ts = document.getElementById("cons_ts").value.trim();
+      const q = ts ? `?fecha_hora=${encodeURIComponent(ts)}` : "";
+      callApi(`/api/v1/laboratorios/${lab}/disponibilidad${q}`, "GET");
+    };
+  </script>
+</body>
+</html>
