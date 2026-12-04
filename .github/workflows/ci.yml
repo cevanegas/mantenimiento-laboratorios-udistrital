@@ -1,0 +1,68 @@
+name: CI - análisis, pruebas, imagen y SBOM
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: curso
+          POSTGRES_PASSWORD: solo-ci
+          POSTGRES_DB: mantenimiento
+        ports: [ "5432:5432" ]
+        options: >-
+          --health-cmd "pg_isready -U curso -d mantenimiento"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://curso:solo-ci@localhost:5432/mantenimiento
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install -r api/requirements.txt ruff pip-audit
+
+      - name: Análisis estático (ruff)
+        run: ruff check api loadtest --select E,F,B --ignore E501,B008  # B008: patrón Query() propio de FastAPI
+
+      - name: Auditoría de dependencias (pip-audit)
+        run: pip-audit -r api/requirements.txt || echo "::warning::pip-audit reportó hallazgos; revisar"
+
+      - name: Migraciones
+        run: |
+          sudo apt-get install -y postgresql-client >/dev/null
+          PGPASSWORD=solo-ci psql -h localhost -U curso -d mantenimiento -v ON_ERROR_STOP=1 \
+            -f migrations/001_init.sql -f migrations/002_seed.sql
+
+      - name: Pruebas unitarias, de contrato y de integración
+        working-directory: api
+        run: pytest -v --junitxml=../informe-pruebas.xml
+
+      - name: Construir imagen de la API
+        run: docker build -t mantenimiento-labs-api:${{ github.sha }} ./api
+
+      - name: Generar SBOM (inventario de componentes)
+        uses: anchore/sbom-action@v0
+        with:
+          image: mantenimiento-labs-api:${{ github.sha }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+
+      - name: Publicar evidencias
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-${{ github.sha }}
+          path: |
+            informe-pruebas.xml
+            sbom.spdx.json

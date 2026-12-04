@@ -1,15 +1,18 @@
+# Modo base: 1 réplica. Caddy genera un X-Request-ID por solicitud y lo propaga a la API.
+{
+    admin off
+}
+
 :8080 {
-    handle /api/* {
-        reverse_proxy api_a:8000
+    log {
+        output stdout
+        format json
     }
-    handle /salud {
-        reverse_proxy api_a:8000
-    }
-    handle /docs* {
-        reverse_proxy api_a:8000
-    }
-    handle /openapi.json {
-        reverse_proxy api_a:8000
+    @api path /api/* /salud /metricas /docs* /openapi.json
+    handle @api {
+        reverse_proxy api_a:8000 {
+            header_up X-Request-ID {http.request.uuid}
+        }
     }
     handle {
         root * /srv/frontend

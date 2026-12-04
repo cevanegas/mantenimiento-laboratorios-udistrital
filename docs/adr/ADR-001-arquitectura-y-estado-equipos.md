@@ -1,8 +1,8 @@
 # ADR-001: Estrategia de registro del estado de equipos y arquitectura del sistema
 
 - **Estado:** Aceptado
-- **Fecha:** 2026-12-02
-- **Autore:** Carlos Eduardo Vanegas Gutiérrez 
+- **Fecha:** 2026-12-02 (revisado 2026-12-04, versión 1.1.0)
+- **Autor:** Carlos Eduardo Vanegas Gutiérrez (Grupo 4)
 
 ## 1. Contexto y usuarios
 
@@ -12,7 +12,7 @@ El sistema atiende a tres perfiles en laboratorios universitarios:
 3. **Técnicos de mantenimiento:** Registran el inicio de la reparación y el cierre con el trabajo realizado.
 
 **Restricciones:**
-- Presupuesto limitado al sandbox de AWS Academy (`t3.small`, 2 vCPU, 2 GiB RAM, EBS `gp2` de 20 GiB).
+- Presupuesto limitado al sandbox de AWS Academy (`t3.small`, 2 vCPU, 2 GiB RAM, EBS `gp3` de 20 GiB).
 - Se debe distinguir el tiempo total fuera de servicio del tiempo efectivo de reparación.
 - Se deben soportar consultas históricas (ej. estado a las 09:30 tras haber cerrado a las 10:30), asignaciones simultáneas y cierres repetidos sin duplicar anotaciones.
 
@@ -29,7 +29,7 @@ El sistema atiende a tres perfiles en laboratorios universitarios:
 
 ## 3. Decisión adoptada
 
-Se adopta  **Modelo Híbrido Transaccional**:
+Se adopta la **Alternativa C: Modelo Híbrido Transaccional**:
 - **Escritura atómica:** Cada cambio de estado actualiza `ordenes`, actualiza `equipos.estado_actual` e inserta un evento inmutable en `bitacora_ordenes` dentro de una única transacción en PostgreSQL.
 - **Asignación simultánea:** Dos coordinadores intentando asignar la misma orden ejecutan `SELECT ... FOR UPDATE` sobre la fila de la orden. El primero realiza la transición `abierta -> asignada`; el segundo recibe `409 Conflict` porque el estado ya cambió.
 - **Cierre repetido (Idempotencia):** Si un técnico o la red reenvía `PATCH /ordenes/{id}/cerrar`, la API detecta que el estado ya es `cerrada` y responde `200 OK` con `procesado: false`. Como segunda línea de defensa, el índice `uq_bitacora_cierre_unico` en PostgreSQL impide físicamente dos cierres para el mismo `orden_id`.
@@ -100,3 +100,61 @@ sequenceDiagram
   PG-->>API: orden (estado='cerrada')
   API-->>Tecnico: 200 OK (procesado=false, sin duplicar bitácora)
 ```
+
+### 4.4 Diagrama de Secuencia UML - Consulta de coordinación (operación evaluada en la prueba de escalamiento)
+
+```mermaid
+sequenceDiagram
+  actor Coord as Coordinación
+  participant Caddy
+  participant API as FastAPI (api_a / api_b)
+  participant PG as PostgreSQL
+
+  Coord->>Caddy: GET /api/v1/laboratorios/Lab-Redes-1/disponibilidad?fecha_hora=09:30
+  Caddy->>API: Reenvía con X-Request-ID (round-robin)
+  API->>PG: SELECT equipos WHERE laboratorio = $1
+  loop por cada equipo
+    API->>PG: último evento de bitacora_ordenes con fecha_hora <= $2 (índice equipo_id, fecha_hora)
+  end
+  API->>PG: órdenes abiertas a esa hora + MTTR (solo reparaciones cerradas)
+  API-->>Caddy: 200 OK {disponibles: 2, en_reparacion: 1, pendientes por prioridad}
+  Caddy-->>Coord: 200 OK + X-Request-ID + X-Replica
+```
+
+---
+
+## 5. Justificación por costo y por resultado de la prueba
+
+| Criterio | Alternativa A (solo ficha) | Alternativa C (adoptada) |
+| :--- | :--- | :--- |
+| Costo de infraestructura | 1 `t3.small` | 1 `t3.small` (igual: no requiere servicios adicionales) |
+| Costo de la consulta actual | 1 lectura por equipo | 1 lectura por equipo (misma ficha) |
+| Costo de la consulta histórica | No es posible | 1 búsqueda indexada por equipo en la bitácora |
+| Costo de escritura | 1 `UPDATE` | 1 `UPDATE` + 1 `INSERT` en la misma transacción |
+| Resultado del caso de la ficha | Falla: a las 09:30 consultado después de las 10:30 devuelve 3 disponibles | Cumple: 2 disponibles / 1 en reparación a las 09:30; 90 / 150 min; 1 cierre |
+
+El sobrecosto de la alternativa C es una inserción adicional por cambio de estado, que es despreciable para la carga de un laboratorio y se compensa con la consulta histórica exacta exigida por la ficha. La prueba de escalamiento (ver [`docs/evidencias/escalamiento-y-operacion.md`](../evidencias/escalamiento-y-operacion.md)) se contrasta contra el objetivo `p95 ≤ 300 ms` y `errores < 1 %`.
+
+**Ajuste derivado de las pruebas (v1.1.0):** un segundo reporte (`reporte_vinculado`) sobre un equipo que ya estaba en reparación hacía que la consulta histórica lo mostrara como `falla_reportada`. La reconstrucción ahora ignora ese tipo de evento, porque no cambia el estado del equipo. Prueba: `test_reporte_vinculado_no_altera_estado_en_reparacion`.
+
+## 6. Responsabilidad sobre los datos y consistencia
+
+| Dato | Componente que lo escribe | Consistencia requerida |
+| :--- | :--- | :--- |
+| `ordenes` (estado, técnico, horas) | API, endpoints `asignar`, `iniciar`, `cerrar` | **Inmediata**: decide transiciones válidas; se lee con `FOR UPDATE` |
+| `bitacora_ordenes` (eventos inmutables) | API, en la misma transacción del cambio de estado | **Inmediata**: garantiza un único cierre (índice único parcial) |
+| `equipos.estado_actual` (ficha) | API, en la misma transacción | **Inmediata** para la disponibilidad actual |
+| Consulta histórica y MTTR | Solo lectura | **Admite demora**: podría servirse desde una réplica de lectura o una caché con TTL corto sin afectar las reglas |
+
+## 7. Comunicación entre módulos
+
+- Interfaz → Caddy → API: HTTP/JSON síncrono. El contrato se publica en OpenAPI (`/openapi.json`) y se verifica con pruebas de contrato.
+- API → PostgreSQL: conexión `psycopg` con consultas parametrizadas; la transacción es el mecanismo de coordinación entre réplicas (estado compartido en la base, réplicas sin estado).
+- **Caché, mensajería y gRPC no se usan**: con un solo dominio, tres perfiles de usuario y una base única, una cola o gRPC agregarían componentes sin resolver un problema medido. Se reconsiderarían si la prueba mostrara saturación de lecturas (caché) o si se integraran notificaciones a técnicos (mensajería).
+
+## 8. Consecuencias
+
+- (+) Una sola fuente de verdad transaccional; las réplicas de la API pueden crecer horizontalmente sin estado.
+- (+) Consulta histórica exacta y auditoría completa por orden.
+- (−) PostgreSQL es punto único de falla en el sandbox; se mitiga con volumen persistente y respaldo/restauración verificados (`scripts/ops.sh respaldo`).
+- (−) La consulta histórica hace una búsqueda por equipo; con laboratorios de cientos de equipos convendría una única consulta con `DISTINCT ON`.

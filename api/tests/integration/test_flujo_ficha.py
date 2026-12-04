@@ -114,6 +114,14 @@ def test_flujo_completo_ficha_e_idempotencia_cierre():
     assert r_final.status_code == 200
     assert r_final.json()["resumen"]["disponibles"] == 3
     assert r_final.json()["resumen"]["mttr_minutos"] == 90.0
+    # El tablero muestra el equipo reparado como disponible
+    eq1 = [e for e in r_final.json()["equipos"] if e["id"] == 1][0]
+    assert eq1["estado_evaluado"] == "disponible"
+
+    # La ficha del equipo coincide con el estado calculado desde la bitácora
+    r_cons = client.get("/api/v1/laboratorios/Lab-Redes-1/consistencia")
+    assert r_cons.status_code == 200
+    assert r_cons.json()["resumen"]["discrepancias"] == 0
 
     # 8. Verificación directa en PostgreSQL: exactamente 1 cierre en bitácora
     with get_connection() as conn:

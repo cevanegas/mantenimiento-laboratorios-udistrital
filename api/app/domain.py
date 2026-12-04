@@ -66,8 +66,11 @@ def determinar_estado_equipo_en_fecha(
     Reconstruye el estado de un equipo en una fecha/hora puntual a partir de la bitácora.
     Si no hay eventos previos o el último evento fue 'cerrada', el equipo está 'disponible'.
     """
+    # Un 'reporte_vinculado' no cambia el estado del equipo (la orden sigue su curso):
+    # se excluye para no "devolver" un equipo en reparación a 'falla_reportada'.
     eventos_previos = [
-        e for e in eventos_bitacora if e["fecha_hora"] <= fecha_consulta
+        e for e in eventos_bitacora
+        if e["fecha_hora"] <= fecha_consulta and e["estado"] != "reporte_vinculado"
     ]
     if not eventos_previos:
         return "disponible"

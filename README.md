@@ -1,132 +1,108 @@
 # Mantenimiento de Laboratorios Universitarios
 
-**Proyecto Final - Informática I (Especialización en Ingeniería de Software)**  
-**Universidad Distrital Francisco José de Caldas**  
-**Grupo 4:** Carlos Eduardo Vanegas Gutiérrez (`cevanegasg@udistrital.edu.co`)  
-**Versión:** `v1.0.0`
+**Proyecto final · Informática I · Especialización en Ingeniería de Software**
+**Universidad Distrital Francisco José de Caldas · Grupo 4**
+**Autor (proyecto individual):** Carlos Eduardo Vanegas Gutiérrez (`cevanegasg@udistrital.edu.co`)
 
-Aplicación web y API REST para la gestión de mantenimiento de equipos en laboratorios universitarios. Permite a docentes reportar fallas, a la coordinación asignar órdenes y consultar la disponibilidad de equipos en cualquier instante (actual o pasado), y a los técnicos registrar el inicio y cierre de reparaciones diferenciando el tiempo de reparación del tiempo total fuera de servicio.
+| Versión presentada | Commit | Región |
+| :--- | :--- | :--- |
+| `v1.1.0` | [PENDIENTE: SHA de `git rev-parse --short HEAD` en la EC2] | `us-east-1` (verificar en el README del sandbox) |
+
+El docente reporta fallas, la coordinación asigna órdenes y consulta qué equipos están disponibles en un laboratorio a una fecha y hora (actual o pasada), y el técnico registra el inicio y el cierre de la reparación. El historial distingue el **tiempo de reparación** (cierre − inicio del trabajo técnico) del **tiempo total fuera de servicio** (cierre − reporte). El mismo identificador de orden se usa en el reporte, la asignación, la reparación y el cierre.
 
 ---
 
-## Enlaces de documentación y evidencias
+## Documentación y evidencias
 
-- **Documento de Arquitectura y ADR ( + Secuencia UML):** [`docs/adr/ADR-001-arquitectura-y-estado-equipos.md`](docs/adr/ADR-001-arquitectura-y-estado-equipos.md)
-- **Requisitos funcionales y no funcionales:** [`docs/requisitos.md`](docs/requisitos.md)
-- **Plan y matriz de pruebas (RA5):** [`docs/plan-pruebas.md`](docs/plan-pruebas.md)
-- **Registro de uso de IA (RA6):** [`docs/uso-ia.md`](docs/uso-ia.md)
-- **Evidencias de escalamiento y operación (RA8/RA9):** [`docs/evidencias/escalamiento-y-operacion.md`](docs/evidencias/escalamiento-y-operacion.md)
+| Documento | Contenido | RA |
+| :--- | :--- | :--- |
+| [ADR-001 · Arquitectura y estado de equipos](docs/adr/ADR-001-arquitectura-y-estado-equipos.md) | Usuarios, restricciones, alternativas comparadas, decisión por costo y prueba, C4 de contexto y contenedores, secuencias UML | RA1–RA4 |
+| [Requisitos](docs/requisitos.md) | Requisitos funcionales y no funcionales | RA1 |
+| [Plan y matriz de pruebas](docs/plan-pruebas.md) | Casos por requisito, datos, esperado vs. obtenido, escalamiento | RA5 |
+| [Uso de IA](docs/uso-ia.md) | Herramientas, tareas, revisión y verificación | RA6 |
+| [Operación, seguridad y escalamiento](docs/evidencias/escalamiento-y-operacion.md) | SLO, traza, fallo controlado, respaldo, amenaza y control, SBOM | RA8–RA9 |
+| [Guía de despliegue en el sandbox por SSH](docs/GUIA-SANDBOX-SSH.md) | Paso a paso desde Windows sin git local | RA7, RA10 |
+| [Herramientas: MobaXterm, Navicat y PyCharm](docs/GUIA-HERRAMIENTAS-WINDOWS.md) | Sesión y túneles SSH, conexión a la base, proyecto y pruebas en el IDE | RA7, RA10 |
 
 ---
 
 ## Arquitectura y tecnologías
 
-- **API REST:** Python 3.12 + FastAPI + Uvicorn (contrato OpenAPI automático en `/docs` y `/openapi.json`, validación con Pydantic).
-- **Base de datos:** PostgreSQL 16 con volumen persistente (`pgdata`), consultas parametrizadas (`psycopg`) e índice único parcial para garantizar idempotencia en el cierre de órdenes.
-- **Interfaz Web:** HTML5 + CSS + JavaScript servido desde el proxy inverso, con vistas separadas para Docente, Coordinación y Técnico.
-- **Balanceador / Proxy inverso:** Caddy 2 (round-robin entre `api_a` y `api_b` en modo escalado).
-- **Despliegue:** Docker Compose sobre una instancia EC2 (`t3.small`, Ubuntu 24.04 LTS, EBS `gp2` de 20 GiB) en **AWS Academy Learner Lab**.
-- **¿Por qué Docker Compose y no Kubernetes?** Para la carga de un laboratorio universitario y el presupuesto del sandbox de AWS Academy (una instancia `t3.small` con 2 vCPU y 2 GiB RAM), Kubernetes introduce una sobrecarga de plano de control innecesaria. Docker Compose permite escalar réplicas detrás de Caddy, gestionar secretos por variables de entorno y reproducir el entorno desde un clon limpio en menos de 2 minutos.
+```
+Navegador ──túnel SSH──▶ Caddy :8080 (loopback EC2) ──▶ api_a / api_b (FastAPI) ──▶ PostgreSQL 16 (volumen pgdata)
+```
+
+| Componente | Tecnología | Por qué |
+| :--- | :--- | :--- |
+| API REST | Python 3.12, FastAPI, Uvicorn | Contrato OpenAPI automático (`/docs`), validación con Pydantic; tecnología sugerida en el enunciado |
+| Base de datos | PostgreSQL 16 | Transacciones ACID, `SELECT … FOR UPDATE` para asignaciones simultáneas e índice único parcial para el cierre idempotente |
+| Interfaz | HTML + JavaScript servido por Caddy | Vistas para docente, coordinación y técnico sin otro servidor |
+| Proxy y balanceo | Caddy 2 | Round-robin con verificación de salud y `X-Request-ID` por solicitud |
+| Despliegue | Docker Compose en una EC2 | Misma configuración de referencia que LibreReserva; se reproduce desde un clon limpio |
+
+**¿Kubernetes?** No. La carga de un laboratorio y el presupuesto del sandbox (una `t3.small`, 2 vCPU y 2 GiB) no justifican un plano de control: Compose ya permite dos réplicas balanceadas, reinicio automático y secretos por archivo de entorno. La prueba de escalamiento mide si una segunda réplica es necesaria; si la carga requiriera varias máquinas o autoescalado, entonces sí se evaluaría un orquestador.
 
 ---
 
-## Requisitos de despliegue en AWS Academy
+## Requisitos en AWS Academy
 
-- **Región:** `us-east-1` (N. Virginia).
-- **Instancia EC2:** `t3.small` (2 vCPU, 2 GiB RAM), AMI Ubuntu Server 24.04 LTS (x86-64).
-- **Almacenamiento:** Volumen raíz EBS `gp2` de 20 GiB, sin cifrado, con eliminación al terminar activada.
-- **Permisos IAM:** Perfil de instancia `LabInstanceProfile` (habilita acceso por AWS Systems Manager Session Manager sin abrir puerto SSH).
-- **Consumo estimado de recursos:** PostgreSQL (~120 MB RAM), 2 réplicas FastAPI (~160 MB RAM en total), Caddy (~30 MB RAM). Total aproximado: ~310 MB RAM y <15% CPU en reposo.
-
----
-
-## Procedimiento de inicio desde un clon limpio
-
-### 1. Preparar la instancia EC2 (via Session Manager)
-
-```bash
-sudo su - ubuntu
-sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 git curl jq python3-pip
-sudo usermod -aG docker ubuntu
-newgrp docker
-```
-
-### 2. Clonar el repositorio y configurar variables (sin secretos en Git)
-
-```bash
-git clone <URL_DE_TU_REPOSITORIO> mantenimiento-laboratorios
-cd mantenimiento-laboratorios
-cp deploy/.env.example deploy/.env
-# Editar deploy/.env si se desea cambiar la contraseña local de PostgreSQL
-```
-
-### 3. Levantar servicios (modo 1 réplica o modo 2 réplicas)
-
-**Modo base (1 réplica):**
-```bash
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
-```
-
-**Modo escalado (2 réplicas detrás de Caddy):**
-```bash
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.scale.yml --env-file deploy/.env up -d --build
-```
-
-### 4. Cargar migraciones y datos de prueba (3 equipos disponibles)
-
-```bash
-docker exec -i mant-postgres psql -U curso -d mantenimiento < migrations/001_init.sql
-docker exec -i mant-postgres psql -U curso -d mantenimiento < migrations/002_seed.sql
-```
-
-### 5. Acceso a la interfaz y documentación API
-
-- **Interfaz Web (via túnel SSM o localhost en EC2):** `http://127.0.0.1:8080/`
-- **Swagger / OpenAPI:** `http://127.0.0.1:8080/docs`
-- **Verificación de salud:** `curl -s http://127.0.0.1:8080/salud | jq`
+| Recurso | Valor |
+| :--- | :--- |
+| Instancia | EC2 `t3.small` (2 vCPU, 2 GiB), Ubuntu Server 24.04 LTS x86-64 |
+| Disco | EBS `gp3` de 20 GiB (3000 IOPS), eliminación al terminar activada |
+| Perfil IAM | `LabInstanceProfile` (habilita también Session Manager) |
+| Par de claves | `vockey` (archivo `labsuser.pem` de *AWS Details*) |
+| Grupo de seguridad | Entrada solo TCP 22 desde la IP del equipo; 8080 y 5432 solo en loopback de la EC2 (túnel SSH) |
+| Consumo medido | [PENDIENTE: salida de `./scripts/ops.sh estado`] (referencia: PostgreSQL ~120 MB, cada API ~80 MB, Caddy ~30 MB) |
 
 ---
 
-## Ejecución de pruebas
+## Inicio desde un clon limpio
 
-### Pruebas unitarias, integración y contrato (pytest)
-
-```bash
-# Ejecutar unitarias dentro del contenedor de la API
-docker exec mant-api-a pytest -v tests/unit
-
-# Ejecutar pruebas de integración y contrato contra PostgreSQL
-docker exec mant-api-a pytest -v tests/integration tests/contract
-```
-
-### Validación de la ficha por curl
+Todos los comandos se ejecutan en la EC2, desde la raíz del clon. El paso a paso completo, incluida la conexión por SSH desde Windows, está en [docs/GUIA-SANDBOX-SSH.md](docs/GUIA-SANDBOX-SSH.md).
 
 ```bash
-chmod +x scripts/test_ficha_curl.sh
-./scripts/test_ficha_curl.sh
+git clone https://github.com/cevanegas/mantenimiento-laboratorios-udistrital.git
+cd mantenimiento-laboratorios-udistrital
+git checkout v1.1.0            # versión presentada
+./scripts/ops.sh preparar      # Docker, Compose, git, jq (solo la primera vez; luego salir y volver a entrar)
+./scripts/ops.sh env           # crea deploy/.env con contraseña aleatoria (fuera de Git)
+./scripts/ops.sh up 1          # construye y levanta 1 réplica (usar "up 2" para 2 réplicas)
+./scripts/ops.sh migrar        # esquema
+./scripts/ops.sh datos         # 3 equipos de la ficha (Lab-Redes-1) + 40 para la prueba de carga (Lab-Carga)
 ```
 
-### Prueba de escalamiento (4 ejecuciones: 1 vs 2 réplicas)
+## Acceso a la interfaz
+
+Desde el portátil, con el túnel SSH abierto (`ssh -L 8080:127.0.0.1:8080 …`, ver la guía):
+
+- Interfaz: <http://127.0.0.1:8080/>
+- Contrato OpenAPI / Swagger: <http://127.0.0.1:8080/docs>
+- Salud y versión: <http://127.0.0.1:8080/salud> · Métricas: <http://127.0.0.1:8080/metricas>
+- Ficha vs. historial: <http://127.0.0.1:8080/api/v1/laboratorios/Lab-Redes-1/consistencia>
+- Base de datos (Navicat): túnel SSH a `127.0.0.1:5432` de la EC2; consultas de apoyo en `scripts/sql/consultas-demo.sql`
+
+## Pruebas
 
 ```bash
-chmod +x loadtest/run_scale_suite.sh
-./loadtest/run_scale_suite.sh
+./scripts/ops.sh pruebas    # unitarias, contrato e integración; informe con el SHA en dist/pruebas/
+./scripts/ops.sh ficha      # caso de la ficha por HTTP con verificaciones OK/FALLA
+./scripts/ops.sh escala     # técnicos actualizando órdenes + coordinación consultando; 1 vs. 2 réplicas
+./scripts/ops.sh fallo      # fallo controlado de PostgreSQL y recuperación
+./scripts/ops.sh respaldo   # pg_dump → pg_restore en base separada → diff
+./scripts/ops.sh traza <id> # sigue una solicitud por su X-Request-ID
 ```
 
-### Respaldo, restauración y comprobación de integridad (pg_dump / pg_restore)
+El flujo de GitHub Actions (`.github/workflows/ci.yml`) repite en cada push el análisis estático, la auditoría de dependencias, las pruebas con PostgreSQL, la construcción de la imagen y el SBOM.
+
+## Retiro de recursos
 
 ```bash
-chmod +x scripts/backup_restore_verify.sh
-./scripts/backup_restore_verify.sh
+./scripts/ops.sh down       # elimina contenedores, red y volumen
 ```
 
----
+Luego, en la consola: **EC2 → Instancias → Terminar instancia**, comprobar en **EC2 → Volúmenes** que el disco se eliminó, borrar el grupo de seguridad `mant-labs-ssh` y revocar el token de GitHub usado para clonar.
 
-## Retiro de recursos al finalizar
+## Credenciales
 
-1. Detener y eliminar contenedores y volúmenes en la instancia EC2:
-   ```bash
-   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.scale.yml --env-file deploy/.env down -v
-   ```
-2. En la consola de AWS Academy (EC2 → Instancias): seleccionar la instancia `t3.small` → **Estado de la instancia** → **Terminar instancia**.
-3. Verificar en **EC2 → Volúmenes** que el volumen `gp2` de 20 GiB haya sido eliminado.
+Ninguna credencial está en el repositorio. `deploy/.env` se genera en la EC2 y está en `.gitignore`; `deploy/.env.example` solo tiene valores ficticios. El token de GitHub se usa una vez al clonar y no se guarda en disco.

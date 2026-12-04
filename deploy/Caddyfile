@@ -1,21 +1,27 @@
+# Modo escalado: 2 réplicas en round-robin con verificación activa de salud.
+# Caddy genera un X-Request-ID por solicitud y lo propaga a la réplica (traza extremo a extremo).
+{
+    admin off
+}
+
+(api_rr) {
+    reverse_proxy api_a:8000 api_b:8000 {
+        lb_policy round_robin
+        lb_try_duration 3s
+        health_uri /salud
+        health_interval 10s
+        header_up X-Request-ID {http.request.uuid}
+    }
+}
+
 :8080 {
-    handle /api/* {
-        reverse_proxy api_a:8000 api_b:8000 {
-            lb_policy round_robin
-            health_uri /salud
-            health_interval 10s
-        }
+    log {
+        output stdout
+        format json
     }
-    handle /salud {
-        reverse_proxy api_a:8000 api_b:8000 {
-            lb_policy round_robin
-        }
-    }
-    handle /docs* {
-        reverse_proxy api_a:8000 api_b:8000
-    }
-    handle /openapi.json {
-        reverse_proxy api_a:8000 api_b:8000
+    @api path /api/* /salud /metricas /docs* /openapi.json
+    handle @api {
+        import api_rr
     }
     handle {
         root * /srv/frontend
