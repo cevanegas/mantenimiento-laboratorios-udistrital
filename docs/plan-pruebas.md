@@ -1,6 +1,6 @@
 # Plan y matriz de pruebas · Mantenimiento de Laboratorios
 
-**Versión evaluada:** registrar el SHA con `git rev-parse --short HEAD`. Los informes generados en la EC2 llevan el SHA en el nombre del archivo (`dist/pruebas/informe-pruebas-<sha>.txt`).
+**Versión evaluada:** `3adef74` (tag `v1.1.0`). Los informes generados en la EC2 llevan el SHA en el nombre del archivo (`dist/pruebas/informe-pruebas-<sha>.txt`).
 
 **Cómo se ejecutan**
 
@@ -42,9 +42,9 @@ La prueba de integración reinicia la base con los tres equipos de la ficha (bas
 | PI-01 | Integración | RF-01..RF-04 | Ficha completa por la API + vínculo + idempotencia | 3 equipos; 08:00, 08:15, 09:00, 10:30 (×2) | 09:30: 2 disp. / 1 en rep.; final 3 disp. y EQ-LAB1-01 `disponible` en el tablero; 90/150; MTTR 90; 1 cierre en BD; 0 discrepancias | Conforme | Aprobado |
 | PF-01 | Funcional HTTP | RF-02 / RN-03 | Asignación repetida simultánea | Segunda asignación de la misma orden | HTTP 409 | 409 | Aprobado |
 | PF-02 | Funcional HTTP | Ficha | Script `test_ficha_curl.sh` | Datos de la ficha | Todas las verificaciones OK | 11/11 OK | Aprobado |
-| PE-01 | Escalamiento | Caso del enunciado | Técnicos actualizando órdenes + coordinación consultando | 4 técnicos + 2 coordinadores, 8 s (ensayo local) | 0 errores y 40/40 equipos coinciden con su historial | 195 act/s, consulta p95 60 ms, 0 errores, 40/40 | Aprobado (local) |
+| PE-01 | Escalamiento | Caso del enunciado | Técnicos actualizando órdenes + coordinación consultando | 4 y 16 técnicos + 2 coordinadores, 1 y 2 réplicas, 30 s (sandbox) | 0 errores y 40/40 equipos coinciden con su historial | 0 errores y 40/40 en las 4 corridas; p95 de consulta 264–838 ms (ver sección 2) | Aprobado (integridad); objetivo de latencia solo con demanda baja |
 
-> Ensayo del 2026-12-04 ejecutado con PostgreSQL 16 y la API en un entorno Linux local (29 pruebas pytest aprobadas). **[PENDIENTE: repetir en la EC2 del sandbox y reemplazar esta columna por la salida de `./scripts/ops.sh pruebas` y `./scripts/ops.sh ficha`.]**
+> Resultados confirmados en la EC2 del sandbox con la versión `3adef74`: `./scripts/ops.sh pruebas` (informe `dist/pruebas/informe-pruebas-3adef74.txt`) y `./scripts/ops.sh ficha` con las 11 verificaciones en OK. Ensayo previo en Linux local: 29 pruebas aprobadas.
 
 ## 2. Prueba de escalamiento
 
@@ -56,11 +56,20 @@ La prueba de integración reinicia la base con los tres equipos de la ficha (bas
 
 La tabla la genera el script en `dist/escalamiento/<fecha>/resultados.md`. Copiarla aquí:
 
+Resultados en la EC2 del sandbox (`t3.small`, 2 vCPU, 2 GiB) · versión `3adef74` · 2026-12-04T23:01Z · 30 s por corrida · 2 coordinadores consultando:
+
 | # | Capacidad | Técnicos | Actualizaciones/s | p95 actualización (ms) | Consultas/s | p50 / p95 consulta (ms) | Errores (%) | Órdenes cerradas | CPU máx. por contenedor | Solicitudes por réplica | Ficha = historial | ¿Cumple? |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 1 réplica | 4 | [PEGAR] | | | | | | | | | |
-| 2 | 1 réplica | 16 | [PEGAR] | | | | | | | | | |
-| 3 | 2 réplicas | 4 | [PEGAR] | | | | | | | | | |
-| 4 | 2 réplicas | 16 | [PEGAR] | | | | | | | | | |
+| 1 | 1 réplica | 4 | 33.75 | 165.53 | 11.71 | 152.02 / 263.74 | 0.0 | 255 | postgres 107 %; api-a 123 % | api-a=1379 | 40/40 | Sí |
+| 2 | 1 réplica | 16 | 44.84 | 468.66 | 3.78 | 495.98 / 803.96 | 0.0 | 344 | postgres 96 %; api-a 104 % | api-a=1496 | 40/40 | No |
+| 3 | 2 réplicas | 4 | 33.19 | 174.51 | 11.11 | 167.47 / 300.19 | 0.0 | 251 | api-b 57 %; postgres 95 %; api-a 65 % | api-a=677 api-b=677 | 40/40 | No (al límite) |
+| 4 | 2 réplicas | 16 | 41.82 | 570.78 | 3.67 | 492.68 / 838.49 | 0.0 | 322 | api-b 73 %; postgres 96 %; api-a 61 % | api-a=708 api-b=708 | 40/40 | No |
 
-**Conclusión:** [PENDIENTE: ¿se cumplió el objetivo? ¿cuánto cambiaron las actualizaciones/s y el p95 de consulta con la segunda réplica? ¿cuál fue el recurso limitante (CPU de la API, CPU de PostgreSQL o bloqueos de escritura)?]
+Comprobación funcional tras las cuatro corridas: la ficha se cumple (`ficha_post_escala.txt`).
+
+**Conclusión:**
+- **Integridad:** en las cuatro corridas hubo 0 errores, 0 conflictos y los 40 equipos coincidieron con su historial. Las transacciones con `FOR UPDATE` mantienen la ficha y la bitácora consistentes aun con 16 técnicos concurrentes.
+- **Objetivo:** se cumple solo con demanda baja y 1 réplica (p95 de consulta 264 ms). Con 16 técnicos, el p95 sube a ~800 ms y las actualizaciones/s apenas pasan de 33.8 a 44.8 aunque la demanda se cuadruplica: el sistema está saturado.
+- **Efecto de la segunda réplica:** ninguno. Caddy repartió exactamente la mitad de las solicitudes a cada réplica (677/677 y 708/708), pero las cifras quedaron iguales o algo peores: la CPU total de las API se mantuvo (123 % con una réplica frente a 65 % + 57 % con dos) y PostgreSQL siguió cerca del 100 % de un núcleo.
+- **Recurso limitante:** la CPU de la única `t3.small` (2 vCPU), compartida por PostgreSQL y las réplicas de la API. Duplicar réplicas en la misma máquina no agrega capacidad. Además, la consulta histórica de disponibilidad hace una consulta por equipo (40 por solicitud en `Lab-Carga`), lo que carga a PostgreSQL.
+- **Decisión:** la carga no justifica Kubernetes ni más réplicas en el mismo nodo. Las siguientes mejoras, en orden de costo: (1) reemplazar la consulta por equipo por una sola consulta con `DISTINCT ON`/`LATERAL`, como la de `/consistencia`; (2) escalar verticalmente (`t3.medium`); (3) separar PostgreSQL en otra instancia o en RDS antes de escalar las API horizontalmente.

@@ -6,7 +6,7 @@
 
 | Versión presentada | Commit | Región |
 | :--- | :--- | :--- |
-| `v1.1.0` | [PENDIENTE: SHA de `git rev-parse --short HEAD` en la EC2] | `us-east-1` (verificar en el README del sandbox) |
+| `v1.1.0` | `3adef74` (tag `v1.1.0`) | `us-east-1` (verificar en el README del sandbox) |
 
 El docente reporta fallas, la coordinación asigna órdenes y consulta qué equipos están disponibles en un laboratorio a una fecha y hora (actual o pasada), y el técnico registra el inicio y el cierre de la reparación. El historial distingue el **tiempo de reparación** (cierre − inicio del trabajo técnico) del **tiempo total fuera de servicio** (cierre − reporte). El mismo identificador de orden se usa en el reporte, la asignación, la reparación y el cierre.
 
