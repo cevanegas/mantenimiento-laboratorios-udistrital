@@ -1,106 +1,394 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mantenimiento de Laboratorios Universitarios</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f4f6f9; color: #1f2937; }
-    header { background: #1e3a5f; color: #fff; padding: 1rem 2rem; }
-    main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-    .card { background: #fff; border-radius: 8px; padding: 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-    h2 { margin-top: 0; font-size: 1.1rem; color: #1e3a5f; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.5rem; }
-    label { display: block; font-size: 0.85rem; margin-top: 0.6rem; font-weight: 600; }
-    input, select, textarea { width: 100%; box-sizing: border-box; padding: 0.45rem; margin-top: 0.25rem; border: 1px solid #cbd5e1; border-radius: 4px; }
-    button { margin-top: 0.8rem; background: #1e3a5f; color: #fff; border: none; padding: 0.55rem 1rem; border-radius: 4px; cursor: pointer; font-weight: 600; }
-    button:hover { background: #2c5282; }
-    pre { background: #0f172a; color: #e2e8f0; padding: 0.8rem; border-radius: 6px; overflow-x: auto; font-size: 0.8rem; }
-    .full { grid-column: 1 / -1; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mantenimiento de Laboratorios · UD</title>
+<style>
+  :root {
+    --bg: #f3f5f8; --card: #fff; --ink: #1c2430; --muted: #667085; --line: #e4e7ec;
+    --brand: #1e3a5f; --brand-2: #2c5282;
+    --ok: #12805c; --ok-bg: #e7f6ef; --warn: #b54708; --warn-bg: #fff4e5; --rep: #175cd3; --rep-bg: #eaf1fd;
+    --err: #b42318; --err-bg: #fdecea; --closed: #475467; --closed-bg: #f2f4f7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; }
+  header { background: var(--brand); color: #fff; padding: .8rem 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 1.15rem; }
+  header small { opacity: .8; }
+  .controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
+  .controls label { font-size: .72rem; display: block; opacity: .85; margin-bottom: .15rem; }
+  .controls select, .controls input { padding: .38rem .5rem; border-radius: 6px; border: 1px solid #ffffff55; background: #ffffff14; color: #fff; }
+  .controls select option { color: #000; }
+  main { max-width: 1280px; margin: 1rem auto; padding: 0 1rem; display: grid; gap: 1rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; }
+  .card h2 { margin: 0 0 .75rem; font-size: 1rem; color: var(--brand); display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  .card h2 .hint { font-size: .75rem; color: var(--muted); font-weight: 400; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--brand); background: var(--brand); color: #fff; padding: .35rem .7rem; font-weight: 600; font-size: .8rem; }
+  button:hover { background: var(--brand-2); }
+  button.ghost { background: #fff; color: var(--brand); }
+  button.ghost:hover { background: #eef2f7; }
+  button.light { background: #ffffff1f; border-color: #ffffff55; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .labs { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .lab { border: 1px solid var(--line); border-radius: 8px; padding: .55rem .8rem; cursor: pointer; background: #fff; min-width: 190px; }
+  .lab.sel { border-color: var(--brand); box-shadow: 0 0 0 2px #1e3a5f22; }
+  .lab b { display: block; }
+  .lab .bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: .4rem; overflow: hidden; display: flex; }
+  .lab .bar span { display: block; height: 100%; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .6rem; }
+  .kpi { border: 1px solid var(--line); border-radius: 8px; padding: .6rem .8rem; }
+  .kpi .v { font-size: 1.55rem; font-weight: 700; }
+  .kpi .l { color: var(--muted); font-size: .75rem; }
+  .banner { padding: .55rem .8rem; border-radius: 8px; background: var(--rep-bg); color: var(--rep); margin-bottom: .75rem; font-size: .85rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .6rem; }
+  .eq { border: 1px solid var(--line); border-left: 5px solid var(--ok); border-radius: 8px; padding: .6rem .7rem; display: flex; flex-direction: column; gap: .35rem; }
+  .eq.falla_reportada { border-left-color: var(--warn); }
+  .eq.en_reparacion { border-left-color: var(--rep); }
+  .eq .cod { font-weight: 700; }
+  .eq .nom { color: var(--muted); font-size: .78rem; }
+  .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; }
+  .b-disponible, .b-cerrada-ok { background: var(--ok-bg); color: var(--ok); }
+  .b-falla_reportada, .b-abierta { background: var(--warn-bg); color: var(--warn); }
+  .b-asignada { background: #fef7c3; color: #854a0e; }
+  .b-en_reparacion { background: var(--rep-bg); color: var(--rep); }
+  .b-cerrada { background: var(--closed-bg); color: var(--closed); }
+  .b-critica { background: var(--err-bg); color: var(--err); }
+  .b-alta { background: var(--warn-bg); color: var(--warn); }
+  .b-media { background: #fef7c3; color: #854a0e; }
+  .b-baja { background: var(--closed-bg); color: var(--closed); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  td .sub { color: var(--muted); font-size: .75rem; }
+  .actions { display: flex; gap: .3rem; flex-wrap: wrap; }
+  .empty { color: var(--muted); padding: .8rem 0; }
+  .ok-line { color: var(--ok); font-weight: 600; }
+  .bad-line { color: var(--err); font-weight: 600; }
+  dialog { border: none; border-radius: 12px; padding: 0; width: min(560px, 94vw); box-shadow: 0 20px 50px #0004; }
+  dialog::backdrop { background: #0f172a66; }
+  dialog .hd { background: var(--brand); color: #fff; padding: .8rem 1rem; font-weight: 700; display: flex; justify-content: space-between; }
+  dialog .bd { padding: 1rem; display: grid; gap: .6rem; }
+  dialog label { font-size: .78rem; font-weight: 600; display: block; margin-bottom: .2rem; }
+  dialog input, dialog select, dialog textarea { width: 100%; padding: .45rem; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+  dialog .ft { padding: .8rem 1rem; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: .5rem; }
+  .chips { display: flex; gap: .3rem; flex-wrap: wrap; margin-top: .3rem; }
+  .chips button { padding: .15rem .5rem; font-size: .72rem; }
+  .timeline { list-style: none; padding: 0; margin: 0; }
+  .timeline li { padding: .45rem 0 .45rem 1rem; border-left: 2px solid var(--line); position: relative; }
+  .timeline li::before { content: ""; position: absolute; left: -6px; top: .75rem; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); }
+  .times { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  #toast { position: fixed; right: 1rem; bottom: 1rem; display: grid; gap: .4rem; z-index: 50; }
+  .t { padding: .6rem .9rem; border-radius: 8px; color: #fff; max-width: 420px; box-shadow: 0 6px 20px #0003; }
+  .t.ok { background: var(--ok); } .t.err { background: var(--err); } .t.info { background: var(--brand); }
+  footer { text-align: center; color: var(--muted); font-size: .75rem; padding: 1rem; }
+</style>
 </head>
 <body>
-  <header>
-    <h1 style="margin:0; font-size:1.4rem;">Mantenimiento de Laboratorios Universitarios</h1>
-    <small>Docentes · Coordinación · Técnicos (Lab-Redes-1)</small>
-  </header>
-  <main>
-    <section class="card">
-      <h2>1. Docente: Reportar Falla</h2>
-      <label>ID Equipo</label><input id="rep_eq" type="number" value="1" />
-      <label>Tipo de falla</label><input id="rep_falla" value="No enciende fuente" />
-      <label>Prioridad</label>
-      <select id="rep_prio"><option value="alta">Alta</option><option value="critica">Crítica</option><option value="media">Media</option><option value="baja">Baja</option></select>
-      <label>Responsable</label><input id="rep_resp" value="docente_1" />
-      <label>Fecha y hora (ISO)</label><input id="rep_ts" value="2026-12-02T08:00:00" />
-      <button onclick="reportar()">Registrar Falla</button>
-    </section>
+<header>
+  <div>
+    <h1>Mantenimiento de Laboratorios Universitarios</h1>
+    <small>Docentes · Coordinación · Técnicos — <span id="ver">conectando…</span></small>
+  </div>
+  <div class="controls">
+    <div>
+      <label for="lab">Laboratorio</label>
+      <select id="lab"></select>
+    </div>
+    <div>
+      <label for="cuando">Consultar estado a (vacío = ahora)</label>
+      <input id="cuando" type="datetime-local" step="60" />
+    </div>
+    <button class="light" id="btnAhora" title="Volver al estado actual">Ahora</button>
+    <button class="light" id="btn0930" title="Hora de consulta de la ficha">Ficha 09:30</button>
+    <div>
+      <label for="modoFicha">Horas de la ficha</label>
+      <select id="modoFicha" title="Prellenar las acciones con las horas del caso de la ficha (2026-12-02)">
+        <option value="no">Hora actual del servidor</option>
+        <option value="si">Precargar 2026-12-02</option>
+      </select>
+    </div>
+  </div>
+</header>
 
-    <section class="card">
-      <h2>2. Coordinación: Asignar Técnico</h2>
-      <label>ID Orden</label><input id="asig_id" type="number" value="1" />
-      <label>Técnico</label><input id="asig_tec" value="tecnico_1" />
-      <label>Responsable</label><input id="asig_resp" value="coord_1" />
-      <label>Fecha y hora (ISO)</label><input id="asig_ts" value="2026-12-02T08:15:00" />
-      <button onclick="asignar()">Asignar Orden</button>
-    </section>
+<main>
+  <section class="card">
+    <h2>Laboratorios <span class="hint">estado actual · clic para seleccionar</span></h2>
+    <div class="labs" id="labs"></div>
+  </section>
 
-    <section class="card">
-      <h2>3. Técnico: Iniciar / Cerrar Reparación</h2>
-      <label>ID Orden</label><input id="tec_id" type="number" value="1" />
-      <label>Responsable</label><input id="tec_resp" value="tecnico_1" />
-      <label>Hora inicio (ISO)</label><input id="tec_ini" value="2026-12-02T09:00:00" />
-      <button onclick="iniciar()">Iniciar Reparación</button>
-      <label>Trabajo realizado</label><input id="tec_trab" value="Reemplazo de fuente ATX" />
-      <label>Hora cierre (ISO)</label><input id="tec_fin" value="2026-12-02T10:30:00" />
-      <button onclick="cerrar()">Cerrar Orden</button>
-    </section>
+  <section class="card">
+    <h2><span id="tituloLab">—</span> <span class="hint" id="consistencia"></span></h2>
+    <div id="banner"></div>
+    <div class="kpis" id="kpis"></div>
+  </section>
 
-    <section class="card full">
-      <h2>4. Coordinación: Consulta de Disponibilidad por Laboratorio y Fecha/Hora</h2>
-      <div style="display:flex; gap:1rem; flex-wrap:wrap; align-items:flex-end;">
-        <div><label>Laboratorio</label><input id="cons_lab" value="Lab-Redes-1" /></div>
-        <div><label>Fecha/Hora (vacío = actual)</label><input id="cons_ts" value="2026-12-02T09:30:00" /></div>
-        <button onclick="consultar()">Consultar Disponibilidad</button>
-      </div>
-      <pre id="salida">Esperando operación...</pre>
-    </section>
-  </main>
+  <section class="card">
+    <h2>Equipos <span class="hint">docente: reportar falla sobre un equipo</span></h2>
+    <div class="grid" id="equipos"></div>
+  </section>
 
-  <script>
-    const out = (data) => document.getElementById("salida").textContent = JSON.stringify(data, null, 2);
-    async function callApi(url, method, body) {
-      const opts = { method, headers: { "Content-Type": "application/json" } };
-      if (body) opts.body = JSON.stringify(body);
-      const r = await fetch(url, opts);
-      out(await r.json());
+  <section class="card">
+    <h2><span id="tituloOrdenes">Órdenes de trabajo</span> <span class="hint">las acciones disponibles dependen del estado de cada orden</span></h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>#</th><th>Equipo</th><th>Falla</th><th>Prioridad</th><th>Estado</th><th>Técnico</th><th>Reporte</th><th>Tiempos</th><th>Acciones</th></tr></thead>
+      <tbody id="ordenes"></tbody>
+    </table></div>
+  </section>
+</main>
+<footer>Proyecto final Informática I · Universidad Distrital · las horas se registran en la hora del servidor salvo que se indique otra</footer>
+
+<dialog id="dlg">
+  <form method="dialog" id="frm">
+    <div class="hd"><span id="dlgTitulo"></span><button type="button" class="ghost" id="dlgX" style="padding:.1rem .5rem">✕</button></div>
+    <div class="bd" id="dlgCuerpo"></div>
+    <div class="ft"><button type="button" class="ghost" id="dlgCancelar">Cancelar</button><button type="submit" id="dlgOk">Guardar</button></div>
+  </form>
+</dialog>
+
+<dialog id="hist">
+  <div class="hd"><span id="histTitulo"></span><button type="button" class="ghost" onclick="hist.close()" style="padding:.1rem .5rem">✕</button></div>
+  <div class="bd" id="histCuerpo"></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (ts) => ts ? String(ts).replace("T", " ").slice(0, 16) : "—";
+const min = (m) => (m === null || m === undefined) ? "—" : `${Number(m).toFixed(0)} min`;
+const ESTADO = { disponible: "Disponible", falla_reportada: "Falla reportada", en_reparacion: "En reparación",
+  abierta: "Abierta", asignada: "Asignada", cerrada: "Cerrada", reporte_vinculado: "Reporte vinculado" };
+const HORAS_FICHA = { reportar: "2026-12-02T08:00", asignar: "2026-12-02T08:15", iniciar: "2026-12-02T09:00", cerrar: "2026-12-02T10:30", vincular: "2026-12-02T08:05" };
+
+const st = { lab: null, cuando: "", equipos: [], ordenes: [] };
+
+function toast(msg, tipo = "info") {
+  const d = document.createElement("div");
+  d.className = `t ${tipo}`; d.textContent = msg; $("toast").appendChild(d);
+  setTimeout(() => d.remove(), tipo === "err" ? 7000 : 3500);
+}
+
+async function api(url, method = "GET", body) {
+  const opts = { method, headers: { "Content-Type": "application/json" } };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  let data = null; try { data = await r.json(); } catch (_) {}
+  if (!r.ok) {
+    let det = data && data.detail;
+    if (Array.isArray(det)) det = det.map((e) => `${(e.loc || []).slice(-1)[0]}: ${e.msg}`).join(" · ");
+    throw new Error(det || `Error HTTP ${r.status}`);
+  }
+  return data;
+}
+
+async function cargarLabs() {
+  const { laboratorios } = await api("/api/v1/laboratorios");
+  if (!st.lab || !laboratorios.find((l) => l.laboratorio === st.lab)) st.lab = (laboratorios.find((l) => l.laboratorio === "Lab-Redes-1") || laboratorios[0] || {}).laboratorio || null;
+  $("lab").innerHTML = laboratorios.map((l) => `<option ${l.laboratorio === st.lab ? "selected" : ""}>${esc(l.laboratorio)}</option>`).join("");
+  $("labs").innerHTML = laboratorios.map((l) => {
+    const p = (n) => (l.total ? (n / l.total) * 100 : 0);
+    return `<div class="lab ${l.laboratorio === st.lab ? "sel" : ""}" data-lab="${esc(l.laboratorio)}">
+      <b>${esc(l.laboratorio)}</b><span class="sub" style="color:var(--muted);font-size:.75rem">${esc(l.sede)}</span>
+      <div>${l.disponibles}/${l.total} disponibles · ${l.ordenes_pendientes} órdenes pendientes</div>
+      <div class="bar"><span style="width:${p(l.disponibles)}%;background:var(--ok)"></span><span style="width:${p(l.falla_reportada)}%;background:var(--warn)"></span><span style="width:${p(l.en_reparacion)}%;background:var(--rep)"></span></div>
+    </div>`;
+  }).join("") || `<div class="empty">No hay laboratorios. Cargue datos con <code>./scripts/ops.sh datos</code>.</div>`;
+  document.querySelectorAll(".lab").forEach((el) => el.onclick = () => { st.lab = el.dataset.lab; refrescar(); });
+}
+
+async function cargarLab() {
+  if (!st.lab) return;
+  const hist = !!st.cuando;
+  const q = hist ? `?fecha_hora=${encodeURIComponent(st.cuando)}` : "";
+  const disp = await api(`/api/v1/laboratorios/${encodeURIComponent(st.lab)}/disponibilidad${q}`);
+  st.equipos = disp.equipos;
+  const r = disp.resumen;
+  $("tituloLab").textContent = `${st.lab} · ${hist ? "estado a las " + fmt(st.cuando) : "estado actual"}`;
+  $("banner").innerHTML = hist
+    ? `<div class="banner">Vista histórica reconstruida desde la bitácora a las <b>${esc(fmt(st.cuando))}</b>. Las acciones están deshabilitadas; pulse <b>Ahora</b> para operar.</div>` : "";
+  $("kpis").innerHTML = [
+    ["Equipos", r.total_equipos], ["Disponibles", r.disponibles], ["Falla reportada", r.falla_reportada],
+    ["En reparación", r.en_reparacion], ["MTTR (reparaciones cerradas)", typeof r.mttr_minutos === "number" ? `${r.mttr_minutos} min` : "sin datos"],
+    ["Órdenes pendientes", disp.ordenes_pendientes.length],
+  ].map(([l, v]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
+
+  if (hist) {
+    st.ordenes = disp.ordenes_pendientes;
+    $("tituloOrdenes").textContent = `Órdenes pendientes a las ${fmt(st.cuando)} (por prioridad)`;
+    $("consistencia").textContent = "";
+  } else {
+    st.ordenes = (await api(`/api/v1/ordenes?laboratorio=${encodeURIComponent(st.lab)}&limite=200`)).ordenes;
+    $("tituloOrdenes").textContent = "Órdenes de trabajo (pendientes primero, por prioridad)";
+    try {
+      const c = (await api(`/api/v1/laboratorios/${encodeURIComponent(st.lab)}/consistencia`)).resumen;
+      $("consistencia").innerHTML = c.discrepancias === 0
+        ? `<span class="ok-line">Ficha = bitácora: ${c.coinciden}/${c.equipos} equipos ✓</span>`
+        : `<span class="bad-line">Discrepancias ficha/bitácora: ${c.discrepancias}</span>`;
+    } catch (_) { $("consistencia").textContent = ""; }
+  }
+  pintarEquipos(hist);
+  pintarOrdenes(hist);
+}
+
+function ordenActiva(eqId) {
+  return st.ordenes.find((o) => o.equipo_id === eqId && o.estado !== "cerrada");
+}
+
+function pintarEquipos(hist) {
+  $("equipos").innerHTML = st.equipos.map((e) => {
+    const est = e.estado_evaluado;
+    const act = hist ? null : ordenActiva(e.id);
+    let botones = "";
+    if (!hist) {
+      botones = act
+        ? `<button class="ghost" data-acc="historial" data-id="${act.id}">Orden #${act.id}</button><button class="ghost" data-acc="vincular" data-eq="${e.id}">Otro reporte</button>`
+        : `<button data-acc="reportar" data-eq="${e.id}">Reportar falla</button>`;
     }
-    const reportar = () => callApi("/api/v1/ordenes", "POST", {
-      equipo_id: +document.getElementById("rep_eq").value,
-      tipo_falla: document.getElementById("rep_falla").value,
-      prioridad: document.getElementById("rep_prio").value,
-      responsable: document.getElementById("rep_resp").value,
-      fecha_hora: document.getElementById("rep_ts").value || null
-    });
-    const asignar = () => callApi(`/api/v1/ordenes/${document.getElementById("asig_id").value}/asignar`, "PATCH", {
-      tecnico: document.getElementById("asig_tec").value,
-      responsable: document.getElementById("asig_resp").value,
-      fecha_hora: document.getElementById("asig_ts").value || null
-    });
-    const iniciar = () => callApi(`/api/v1/ordenes/${document.getElementById("tec_id").value}/iniciar`, "PATCH", {
-      responsable: document.getElementById("tec_resp").value,
-      fecha_hora: document.getElementById("tec_ini").value || null
-    });
-    const cerrar = () => callApi(`/api/v1/ordenes/${document.getElementById("tec_id").value}/cerrar`, "PATCH", {
-      responsable: document.getElementById("tec_resp").value,
-      trabajo_realizado: document.getElementById("tec_trab").value,
-      fecha_hora: document.getElementById("tec_fin").value || null
-    });
-    const consultar = () => {
-      const lab = encodeURIComponent(document.getElementById("cons_lab").value);
-      const ts = document.getElementById("cons_ts").value.trim();
-      const q = ts ? `?fecha_hora=${encodeURIComponent(ts)}` : "";
-      callApi(`/api/v1/laboratorios/${lab}/disponibilidad${q}`, "GET");
+    return `<div class="eq ${est}">
+      <div style="display:flex;justify-content:space-between;gap:.4rem"><span class="cod">${esc(e.codigo)}</span><span class="badge b-${est}">${esc(ESTADO[est] || est)}</span></div>
+      <div class="nom">${esc(e.nombre)} · id ${e.id}</div>
+      <div class="actions">${botones}</div></div>`;
+  }).join("") || `<div class="empty">Sin equipos.</div>`;
+}
+
+function pintarOrdenes(hist) {
+  if (!st.ordenes.length) { $("ordenes").innerHTML = `<tr><td colspan="9" class="empty">No hay órdenes ${hist ? "pendientes a esa hora" : "en este laboratorio"}.</td></tr>`; return; }
+  $("ordenes").innerHTML = st.ordenes.map((o) => {
+    const t = o.tiempos || {};
+    let acc = "";
+    if (!hist) {
+      if (o.estado === "abierta") acc = `<button data-acc="asignar" data-id="${o.id}">Asignar técnico</button>`;
+      if (o.estado === "asignada") acc = `<button data-acc="iniciar" data-id="${o.id}">Iniciar reparación</button>`;
+      if (o.estado === "en_reparacion") acc = `<button data-acc="cerrar" data-id="${o.id}">Cerrar orden</button>`;
+    }
+    acc += `<button class="ghost" data-acc="historial" data-id="${o.id}">Historial</button>`;
+    const vinc = o.reportes_vinculados ? `<div class="sub">+${o.reportes_vinculados} reporte(s) vinculado(s)</div>` : "";
+    return `<tr>
+      <td><b>${o.id}</b></td>
+      <td>${esc(o.equipo_codigo)}</td>
+      <td>${esc(o.tipo_falla)}${vinc}</td>
+      <td><span class="badge b-${esc(o.prioridad)}">${esc(o.prioridad)}</span></td>
+      <td><span class="badge b-${esc(o.estado)}">${esc(ESTADO[o.estado] || o.estado)}</span></td>
+      <td>${esc(o.tecnico_asignado || "—")}</td>
+      <td>${esc(fmt(o.hora_reporte))}</td>
+      <td>${o.estado === "cerrada" ? `<div>Reparación: <b>${min(t.minutos_reparacion)}</b></div><div class="sub">Fuera de servicio: ${min(t.minutos_fuera_servicio)}</div>` : '<span class="sub">en curso</span>'}</td>
+      <td><div class="actions">${acc}</div></td></tr>`;
+  }).join("");
+}
+
+// ---------- Formularios contextuales ----------
+let enviar = null;
+function campoHora(accion) {
+  const pre = $("modoFicha").value === "si" ? HORAS_FICHA[accion] || "" : "";
+  return `<div><label>Hora del evento</label><input id="f_hora" type="datetime-local" step="60" value="${pre}" />
+    <div class="sub" style="color:var(--muted);font-size:.72rem">Vacío = hora actual del servidor. Debe ser posterior al último cambio de la orden.</div></div>`;
+}
+function abrir(titulo, cuerpo, onOk, textoOk = "Guardar") {
+  $("dlgTitulo").textContent = titulo; $("dlgCuerpo").innerHTML = cuerpo; $("dlgOk").textContent = textoOk;
+  enviar = onOk; $("dlg").showModal();
+}
+$("dlgX").onclick = $("dlgCancelar").onclick = () => $("dlg").close();
+$("frm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  try { const msg = await enviar(); $("dlg").close(); toast(msg, "ok"); await refrescar(); }
+  catch (e) { toast(e.message, "err"); }
+};
+const horaSel = () => { const v = $("f_hora")?.value; return v ? (v.length === 16 ? v + ":00" : v) : null; };
+const val = (id) => $(id).value.trim();
+
+function formReportar(eqId, vincular = false) {
+  const eq = st.equipos.find((e) => e.id === eqId);
+  abrir(vincular ? `Otro reporte para ${eq.codigo}` : `Reportar falla · ${eq.codigo}`, `
+    <div><label>Tipo de falla</label><input id="f_falla" required minlength="3" value="${vincular ? "Confirma la misma falla" : "No enciende fuente"}" /></div>
+    <div><label>Prioridad</label><select id="f_prio"><option value="alta">Alta</option><option value="critica">Crítica</option><option value="media">Media</option><option value="baja">Baja</option></select></div>
+    <div><label>Docente que reporta</label><input id="f_resp" required minlength="2" value="${vincular ? "docente_2" : "docente_1"}" /></div>
+    ${campoHora(vincular ? "vincular" : "reportar")}
+    ${vincular ? '<div class="banner">El equipo ya tiene una orden activa: este reporte se vincula a la misma orden (no crea una nueva).</div>' : ""}`,
+    async () => {
+      const r = await api("/api/v1/ordenes", "POST", { equipo_id: eqId, tipo_falla: val("f_falla"), prioridad: $("f_prio").value, responsable: val("f_resp"), fecha_hora: horaSel() });
+      return r.vinculado ? `Reporte vinculado a la orden #${r.id}` : `Orden #${r.id} creada para ${eq.codigo}`;
+    }, vincular ? "Vincular reporte" : "Registrar falla");
+}
+function formAsignar(o) {
+  abrir(`Asignar técnico · orden #${o.id} (${o.equipo_codigo})`, `
+    <div><label>Técnico</label><input id="f_tec" required minlength="2" value="tecnico_1" /></div>
+    <div><label>Coordinador responsable</label><input id="f_resp" required minlength="2" value="coord_1" /></div>${campoHora("asignar")}`,
+    async () => { await api(`/api/v1/ordenes/${o.id}/asignar`, "PATCH", { tecnico: val("f_tec"), responsable: val("f_resp"), fecha_hora: horaSel() }); return `Orden #${o.id} asignada`; },
+    "Asignar");
+}
+function formIniciar(o) {
+  abrir(`Iniciar reparación · orden #${o.id} (${o.equipo_codigo})`, `
+    <div><label>Técnico</label><input id="f_resp" required minlength="2" value="${esc(o.tecnico_asignado || "tecnico_1")}" /></div>${campoHora("iniciar")}`,
+    async () => { await api(`/api/v1/ordenes/${o.id}/iniciar`, "PATCH", { responsable: val("f_resp"), fecha_hora: horaSel() }); return `Reparación iniciada en la orden #${o.id}`; },
+    "Iniciar");
+}
+function formCerrar(o) {
+  abrir(`Cerrar orden #${o.id} (${o.equipo_codigo})`, `
+    <div><label>Trabajo realizado</label><textarea id="f_trab" required minlength="3" rows="2">Reemplazo de fuente ATX</textarea></div>
+    <div><label>Técnico</label><input id="f_resp" required minlength="2" value="${esc(o.tecnico_asignado || "tecnico_1")}" /></div>${campoHora("cerrar")}`,
+    async () => {
+      const r = await api(`/api/v1/ordenes/${o.id}/cerrar`, "PATCH", { responsable: val("f_resp"), trabajo_realizado: val("f_trab"), fecha_hora: horaSel() });
+      const t = r.tiempos || {};
+      return r.procesado ? `Orden #${o.id} cerrada · reparación ${min(t.minutos_reparacion)} · fuera de servicio ${min(t.minutos_fuera_servicio)}`
+                         : `La orden #${o.id} ya estaba cerrada: no se duplicó la bitácora`;
+    }, "Cerrar orden");
+}
+async function verHistorial(id) {
+  try {
+    const d = await api(`/api/v1/ordenes/${id}`);
+    const o = d.orden, t = d.tiempos;
+    $("histTitulo").textContent = `Orden #${o.id} · ${ESTADO[o.estado] || o.estado}`;
+    $("histCuerpo").innerHTML = `
+      <div><b>${esc(o.tipo_falla)}</b> · prioridad <span class="badge b-${esc(o.prioridad)}">${esc(o.prioridad)}</span> · técnico ${esc(o.tecnico_asignado || "—")}</div>
+      <div class="times">
+        <div class="kpi"><div class="v">${min(t.minutos_reparacion)}</div><div class="l">Tiempo de reparación (cierre − inicio)</div></div>
+        <div class="kpi"><div class="v">${min(t.minutos_fuera_servicio)}</div><div class="l">Tiempo fuera de servicio (cierre − reporte)</div></div>
+      </div>
+      ${o.trabajo_realizado ? `<div><b>Trabajo realizado:</b> ${esc(o.trabajo_realizado)}</div>` : ""}
+      <ul class="timeline">${d.bitacora.map((b) => `<li><b>${esc(fmt(b.fecha_hora))}</b> · <span class="badge b-${esc(b.estado)}">${esc(ESTADO[b.estado] || b.estado)}</span> · ${esc(b.responsable)}<div class="sub" style="color:var(--muted)">${esc(b.detalle || "")}</div></li>`).join("")}</ul>
+      ${o.estado === "cerrada" ? `<div><button type="button" class="ghost" id="reenviar">Reenviar el cierre (probar idempotencia)</button></div>` : ""}`;
+    $("hist").showModal();
+    const rb = $("reenviar");
+    if (rb) rb.onclick = async () => {
+      try {
+        const r = await api(`/api/v1/ordenes/${o.id}/cerrar`, "PATCH", { responsable: o.tecnico_asignado || "tecnico_1", trabajo_realizado: o.trabajo_realizado || "Reenvío", fecha_hora: null });
+        toast(r.procesado ? "Cierre procesado" : "Cierre repetido ignorado: la bitácora conserva una sola anotación de cierre", "ok");
+        $("hist").close(); verHistorial(o.id);
+      } catch (e) { toast(e.message, "err"); }
     };
-  </script>
+  } catch (e) { toast(e.message, "err"); }
+}
+
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-acc]"); if (!b) return;
+  const acc = b.dataset.acc, id = Number(b.dataset.id), eq = Number(b.dataset.eq);
+  const o = st.ordenes.find((x) => x.id === id);
+  if (acc === "reportar") formReportar(eq);
+  if (acc === "vincular") formReportar(eq, true);
+  if (acc === "asignar") formAsignar(o);
+  if (acc === "iniciar") formIniciar(o);
+  if (acc === "cerrar") formCerrar(o);
+  if (acc === "historial") verHistorial(id);
+});
+
+$("lab").onchange = () => { st.lab = $("lab").value; refrescar(); };
+$("cuando").onchange = () => { st.cuando = $("cuando").value; refrescar(); };
+$("btnAhora").onclick = () => { $("cuando").value = ""; st.cuando = ""; refrescar(); };
+$("btn0930").onclick = () => { $("cuando").value = "2026-12-02T09:30"; st.cuando = "2026-12-02T09:30"; refrescar(); };
+
+async function refrescar() {
+  try { await cargarLabs(); await cargarLab(); }
+  catch (e) { toast(e.message, "err"); }
+}
+
+(async () => {
+  try { const s = await api("/salud"); $("ver").textContent = `versión ${s.version} · réplica ${s.replica} · base ${s.db}`; }
+  catch (_) { $("ver").textContent = "API no disponible"; }
+  await refrescar();
+  setInterval(() => { if (!st.cuando && !$("dlg").open && !$("hist").open) refrescar(); }, 15000);
+})();
+</script>
 </body>
 </html>

@@ -19,16 +19,20 @@ Evidencia: [PEGAR el X-Request-ID y las líneas encontradas en Caddy y en la API
 ## 3. Fallo controlado y recuperación
 `./scripts/ops.sh fallo` detiene PostgreSQL, registra el código HTTP y el tiempo de `/salud` y de la consulta de disponibilidad, muestra los logs de la API, reinicia PostgreSQL, mide el tiempo de recuperación y compara los conteos de `ordenes` y `bitacora_ordenes` antes y después (persistencia en el volumen `pgdata`).
 
-| Momento | `/salud` | Disponibilidad | Conteos (órdenes / bitácora) |
-| :--- | :--- | :--- | :--- |
-| Antes | [200] | | [ ] |
-| Durante el fallo | [503] | [500/503] | — |
-| Después (recuperación en [ ] s) | [200] | [200] | [iguales a "antes"] |
+Resultado en el sandbox (versión `3adef74`, evidencia `dist/fallo/fallo-20261204T231103Z.txt`):
+
+| Momento | `/salud` | Conteos (órdenes / bitácora) |
+| :--- | :--- | :--- |
+| Antes del fallo | 200 | [ver archivo de evidencia] |
+| Durante el fallo (PostgreSQL detenido) | 503 "Base de datos no disponible" | — |
+| Después: API recuperada en 0 s tras `healthy` de PostgreSQL | 200 | 2 / 8, iguales a los de antes: persistencia en el volumen `pgdata` |
 
 Además se verifica el reinicio de las réplicas sin pérdida de datos: `docker compose ... up -d --no-deps --force-recreate api_a caddy` y repetir la consulta.
 
 ## 4. Respaldo y restauración
 `./scripts/ops.sh respaldo` detiene las API, exporta la bitácora a CSV, ejecuta `pg_dump -Fc`, restaura en una base nueva con `pg_restore --single-transaction`, mide su duración y compara ambos CSV con `diff -u` (código de salida 0 = filas idénticas).
+
+Resultado en el sandbox: **8 filas idénticas** en `mantenimiento_restaurada_20261204231110`; `pg_restore` tardó **0.14 s**.
 
 ## 5. Amenaza documentada y control (RA9)
 - **Amenaza:** inyección SQL a través de `{laboratorio}` o de los campos libres (`tipo_falla`, `trabajo_realizado`, `responsable`).

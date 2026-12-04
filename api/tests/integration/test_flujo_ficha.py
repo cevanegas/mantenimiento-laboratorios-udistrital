@@ -131,3 +131,23 @@ def test_flujo_completo_ficha_e_idempotencia_cierre():
                 (orden_id,),
             )
             assert cur.fetchone()["total"] == 1
+
+
+def test_rechaza_horas_incoherentes_y_acciones_fuera_de_orden():
+    reset_db()
+    r = client.post("/api/v1/ordenes", json={
+        "equipo_id": 2, "tipo_falla": "Pantalla negra", "prioridad": "media",
+        "responsable": "docente_1", "fecha_hora": "2026-12-02T10:00:00"})
+    oid = r.json()["id"]
+    # Iniciar sin asignar: 409 con mensaje explicativo
+    r = client.patch(f"/api/v1/ordenes/{oid}/iniciar", json={"responsable": "tecnico_1", "fecha_hora": "2026-12-02T10:30:00"})
+    assert r.status_code == 409
+    # Asignar con hora anterior al reporte: 422
+    r = client.patch(f"/api/v1/ordenes/{oid}/asignar", json={
+        "tecnico": "tecnico_1", "responsable": "coord_1", "fecha_hora": "2026-12-02T09:00:00"})
+    assert r.status_code == 422
+    # El listado del tablero muestra la orden abierta con su equipo
+    lst = client.get("/api/v1/ordenes", params={"laboratorio": "Lab-Redes-1"}).json()["ordenes"]
+    assert lst[0]["id"] == oid and lst[0]["estado"] == "abierta" and lst[0]["equipo_codigo"] == "EQ-LAB1-02"
+    labs = client.get("/api/v1/laboratorios").json()["laboratorios"]
+    assert labs[0]["laboratorio"] == "Lab-Redes-1" and labs[0]["falla_reportada"] == 1

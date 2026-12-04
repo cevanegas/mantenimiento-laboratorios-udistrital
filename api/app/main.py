@@ -159,6 +159,93 @@ def listar_equipos():
             return {"replica": REPLICA_ID, "equipos": cur.fetchall()}
 
 
+# --- Validaciones de coherencia temporal ---
+def _fmt(ts):
+    return ts.strftime("%Y-%m-%d %H:%M")
+
+
+def _validar_no_anterior_orden(cur, orden_id: int, ts: datetime):
+    """Un cambio de estado no puede registrarse con una hora anterior al último cambio de la orden."""
+    cur.execute(
+        "SELECT max(fecha_hora) AS ultima FROM bitacora_ordenes WHERE orden_id = %s AND estado <> 'reporte_vinculado'",
+        (orden_id,),
+    )
+    ultima = cur.fetchone()["ultima"]
+    if ultima is not None and ts < ultima:
+        raise HTTPException(
+            status_code=422,
+            detail=f"La hora indicada ({_fmt(ts)}) es anterior al último cambio de la orden ({_fmt(ultima)}).",
+        )
+
+
+def _validar_no_anterior_equipo(cur, equipo_id: int, ts: datetime):
+    """Un reporte no puede quedar antes del último evento registrado para el equipo."""
+    cur.execute(
+        "SELECT max(fecha_hora) AS ultima FROM bitacora_ordenes WHERE equipo_id = %s",
+        (equipo_id,),
+    )
+    ultima = cur.fetchone()["ultima"]
+    if ultima is not None and ts < ultima:
+        raise HTTPException(
+            status_code=422,
+            detail=f"La hora del reporte ({_fmt(ts)}) es anterior al último evento del equipo ({_fmt(ultima)}). "
+                   "Use una hora posterior o reinicie los datos de demostración.",
+        )
+
+
+# --- Listados para el tablero ---
+@app.get("/api/v1/laboratorios")
+def listar_laboratorios():
+    """Resumen actual por laboratorio: equipos por estado y órdenes pendientes."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT e.laboratorio, min(e.sede) AS sede, count(*) AS total,
+                       count(*) FILTER (WHERE e.estado_actual = 'disponible') AS disponibles,
+                       count(*) FILTER (WHERE e.estado_actual = 'falla_reportada') AS falla_reportada,
+                       count(*) FILTER (WHERE e.estado_actual = 'en_reparacion') AS en_reparacion,
+                       (SELECT count(*) FROM ordenes o JOIN equipos e2 ON e2.id = o.equipo_id
+                         WHERE e2.laboratorio = e.laboratorio AND o.estado <> 'cerrada') AS ordenes_pendientes
+                FROM equipos e
+                GROUP BY e.laboratorio
+                ORDER BY e.laboratorio
+                """
+            )
+            return {"laboratorios": cur.fetchall(), "replica": REPLICA_ID}
+
+
+@app.get("/api/v1/ordenes")
+def listar_ordenes(
+    laboratorio: Optional[str] = None,
+    estado: Optional[str] = Query(default=None, pattern="^(abierta|asignada|en_reparacion|cerrada)$"),
+    limite: int = Query(default=100, ge=1, le=500),
+):
+    """Órdenes (pendientes primero, por prioridad) con sus tiempos y reportes vinculados."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT o.*, e.codigo AS equipo_codigo, e.nombre AS equipo_nombre, e.laboratorio, e.sede,
+                       (SELECT count(*) FROM bitacora_ordenes b
+                         WHERE b.orden_id = o.id AND b.estado = 'reporte_vinculado') AS reportes_vinculados
+                FROM ordenes o
+                JOIN equipos e ON e.id = o.equipo_id
+                WHERE (%(lab)s::text IS NULL OR e.laboratorio = %(lab)s)
+                  AND (%(est)s::text IS NULL OR o.estado = %(est)s)
+                ORDER BY CASE WHEN o.estado = 'cerrada' THEN 1 ELSE 0 END,
+                         CASE o.prioridad WHEN 'critica' THEN 1 WHEN 'alta' THEN 2 WHEN 'media' THEN 3 ELSE 4 END,
+                         o.hora_reporte DESC
+                LIMIT %(lim)s
+                """,
+                {"lab": laboratorio, "est": estado, "lim": limite},
+            )
+            filas = cur.fetchall()
+    for f in filas:
+        f["tiempos"] = calcular_tiempos_orden(f["hora_reporte"], f["hora_inicio_reparacion"], f["hora_cierre"])
+    return {"ordenes": filas, "replica": REPLICA_ID}
+
+
 # --- 1. Reportar Falla (Docente) ---
 @app.post("/api/v1/ordenes", status_code=201)
 def reportar_falla(payload: ReporteFallaIn):
@@ -173,6 +260,7 @@ def reportar_falla(payload: ReporteFallaIn):
             equipo = cur.fetchone()
             if not equipo:
                 raise HTTPException(status_code=404, detail="Equipo no encontrado")
+            _validar_no_anterior_equipo(cur, payload.equipo_id, ts)
 
             # Verificar si ya existe una orden activa para el mismo equipo
             cur.execute(
@@ -262,8 +350,9 @@ def asignar_orden(orden_id: int, payload: AsignarOrdenIn):
             if not validar_transicion(orden["estado"], "asignada"):
                 raise HTTPException(
                     status_code=409,
-                    detail=f"Transición inválida: la orden ya está en estado '{orden['estado']}'",
+                    detail=f"No se puede asignar: la orden está '{orden['estado']}' (debe estar 'abierta').",
                 )
+            _validar_no_anterior_orden(cur, orden_id, ts)
 
             cur.execute(
                 """
@@ -314,8 +403,9 @@ def iniciar_reparacion(orden_id: int, payload: IniciarReparacionIn):
             if not validar_transicion(orden["estado"], "en_reparacion"):
                 raise HTTPException(
                     status_code=409,
-                    detail=f"Transición inválida desde estado '{orden['estado']}'",
+                    detail=f"No se puede iniciar la reparación: la orden está '{orden['estado']}' (debe estar 'asignada').",
                 )
+            _validar_no_anterior_orden(cur, orden_id, ts)
 
             cur.execute(
                 """
@@ -379,8 +469,9 @@ def cerrar_orden(orden_id: int, payload: CerrarOrdenIn):
             if not validar_transicion(orden["estado"], "cerrada"):
                 raise HTTPException(
                     status_code=409,
-                    detail=f"No se puede cerrar una orden en estado '{orden['estado']}'",
+                    detail=f"No se puede cerrar: la orden está '{orden['estado']}' (debe estar 'en_reparacion').",
                 )
+            _validar_no_anterior_orden(cur, orden_id, ts)
 
             tiempos = calcular_tiempos_orden(
                 orden["hora_reporte"],

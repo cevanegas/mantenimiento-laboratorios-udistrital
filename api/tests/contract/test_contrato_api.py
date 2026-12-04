@@ -20,6 +20,7 @@ def test_contrato_openapi_endpoints_requeridos():
         "/api/v1/laboratorios/{laboratorio}/disponibilidad",
         "/metricas",
         "/api/v1/laboratorios/{laboratorio}/consistencia",
+        "/api/v1/laboratorios",
     ]
     for ruta in esperados:
         assert ruta in paths, f"Falta endpoint en contrato OpenAPI: {ruta}"

@@ -1,5 +1,11 @@
 # Cambios
 
+## v1.2.0 · 2026-12-04
+- **Interfaz:** tablero por laboratorio con resumen de todos los laboratorios, indicadores (disponibles, fallas, en reparación, MTTR, pendientes), tarjetas de equipos con su estado, tabla de órdenes con **solo las acciones válidas para su estado**, historial con línea de tiempo y tiempos de reparación vs. fuera de servicio, vista histórica a una fecha/hora, botón para probar la idempotencia del cierre y modo "horas de la ficha".
+- **API:** `GET /api/v1/laboratorios` y `GET /api/v1/ordenes`; validación de coherencia temporal (422 si una acción tiene una hora anterior al último cambio de la orden o del equipo) y mensajes de 409 explicativos.
+- **Pruebas:** nueva integración `PI-02` (acciones fuera de orden y horas incoherentes); contrato con 11 rutas.
+- **Evidencias:** resultados del sandbox (escalamiento, fallo controlado, respaldo) en el plan de pruebas y en el documento de operación.
+
 ## v1.1.0 · 2026-12-04
 - **Corrección:** `api/pytest.ini` con `pythonpath = .`; sin él, `pytest` dentro del contenedor no encontraba el paquete `app`.
 - **Corrección:** la consulta histórica ignora los eventos `reporte_vinculado`, que no cambian el estado del equipo (nueva prueba `PU-07`).

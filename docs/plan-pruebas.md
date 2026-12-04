@@ -36,10 +36,11 @@ La prueba de integración reinicia la base con los tres equipos de la ficha (bas
 | PU-07 | Unitaria | RF-01 / RF-03 | Segundo reporte durante la reparación (límite) | `reporte_vinculado` a las 09:10; consulta 09:30 | `en_reparacion` | `en_reparacion` | Aprobado |
 | PU-08 | Unitaria | RF-04 | Cierre anterior al reporte (límite) | Reporte 10:00, cierre 09:00 | `ValueError` | `ValueError` | Aprobado |
 | PU-09 | Unitaria | RF-02 / RN-01 | Matriz de cambios de estado (16 pares) + estado desconocido | Todos los pares de `abierta`, `asignada`, `en_reparacion`, `cerrada` | Solo 3 válidos; el resto y los estados desconocidos se rechazan | Conforme (17 casos) | Aprobado |
-| PC-01 | Contrato | RA5 | Endpoints publicados en OpenAPI | `GET /openapi.json` | 10 rutas requeridas presentes | Presentes | Aprobado |
+| PC-01 | Contrato | RA5 | Endpoints publicados en OpenAPI | `GET /openapi.json` | 11 rutas requeridas presentes | Presentes | Aprobado |
 | PC-02 | Contrato | RF-01 | Esquema del reporte de falla | `ReporteFallaIn` | Campos obligatorios y patrón de prioridad | Conforme | Aprobado |
 | PC-03 | Contrato | RN-05 | Prioridad fuera del dominio | `prioridad = "urgentisima"` | HTTP 422 sin tocar la base | 422 | Aprobado |
 | PI-01 | Integración | RF-01..RF-04 | Ficha completa por la API + vínculo + idempotencia | 3 equipos; 08:00, 08:15, 09:00, 10:30 (×2) | 09:30: 2 disp. / 1 en rep.; final 3 disp. y EQ-LAB1-01 `disponible` en el tablero; 90/150; MTTR 90; 1 cierre en BD; 0 discrepancias | Conforme | Aprobado |
+| PI-02 | Integración | RN-01 / RN-02 | Acciones fuera de orden y horas incoherentes | Iniciar sin asignar; asignar con hora anterior al reporte | 409 y 422 con mensaje explicativo; el tablero lista la orden abierta | Conforme | Aprobado |
 | PF-01 | Funcional HTTP | RF-02 / RN-03 | Asignación repetida simultánea | Segunda asignación de la misma orden | HTTP 409 | 409 | Aprobado |
 | PF-02 | Funcional HTTP | Ficha | Script `test_ficha_curl.sh` | Datos de la ficha | Todas las verificaciones OK | 11/11 OK | Aprobado |
 | PE-01 | Escalamiento | Caso del enunciado | Técnicos actualizando órdenes + coordinación consultando | 4 y 16 técnicos + 2 coordinadores, 1 y 2 réplicas, 30 s (sandbox) | 0 errores y 40/40 equipos coinciden con su historial | 0 errores y 40/40 en las 4 corridas; p95 de consulta 264–838 ms (ver sección 2) | Aprobado (integridad); objetivo de latencia solo con demanda baja |
