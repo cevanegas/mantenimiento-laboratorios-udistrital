@@ -49,3 +49,33 @@ WHERE e.estado_actual <> CASE WHEN u.estado IS NULL OR u.estado = 'cerrada' THEN
 -- 7. Idempotencia: órdenes con más de una anotación de cierre (debe dar 0 filas)
 SELECT orden_id, count(*) FROM bitacora_ordenes WHERE estado = 'cerrada'
 GROUP BY orden_id HAVING count(*) > 1;
+
+-- =====================================================================
+-- Verificación de transaccionalidad (para la sustentación)
+-- =====================================================================
+
+-- 8. Mismo ID de transacción (xmin) para orden, último evento y equipo:
+--    prueba que cada acción de la API escribe sus filas en UNA sola transacción.
+SELECT 'orden' AS tabla, o.id, o.estado AS estado, o.xmin::text AS transaccion
+FROM ordenes o WHERE o.id = 1
+UNION ALL
+SELECT 'bitacora', b.id, b.estado, b.xmin::text FROM bitacora_ordenes b WHERE b.orden_id = 1
+UNION ALL
+SELECT 'equipo', e.id, e.estado_actual, e.xmin::text
+FROM equipos e WHERE e.id = (SELECT equipo_id FROM ordenes WHERE id = 1)
+ORDER BY 4, 1;
+
+-- 9. La base impide un segundo cierre aunque se salte la API
+--    (esperado: ERROR duplicate key ... "uq_bitacora_cierre_unico").
+-- INSERT INTO bitacora_ordenes (orden_id, equipo_id, estado, responsable, detalle, fecha_hora)
+-- SELECT orden_id, equipo_id, 'cerrada', 'navicat', 'cierre duplicado', now()
+-- FROM bitacora_ordenes WHERE estado = 'cerrada' LIMIT 1;
+
+-- 10. Restricción de dominio (esperado: ERROR violates check constraint).
+-- UPDATE equipos SET estado_actual = 'roto' WHERE id = 1;
+
+-- 11. Bloqueo de asignación simultánea (FOR UPDATE). Ejecutar en una ventana aparte:
+--   BEGIN;
+--   SELECT * FROM ordenes WHERE id = <orden abierta> FOR UPDATE;
+--   -- ahora "Asignar técnico" en la interfaz queda esperando...
+--   ROLLBACK;   -- ¡no olvidar! libera la fila y la API responde

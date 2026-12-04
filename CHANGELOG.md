@@ -1,5 +1,9 @@
 # Cambios
 
+## v1.2.1 · 2026-12-04
+- **Datos de demostración:** `migrations/004_demo_laboratorios.sql` (3 laboratorios en 3 sedes, 19 equipos) y `scripts/poblar_demo.py`, que genera órdenes realistas **a través de la API** (reportes, vínculos, asignación, reparación y cierre en orden cronológico, con órdenes pendientes al final). Comando: `./scripts/ops.sh poblar [--dias N] [--semilla S]`.
+- **Consultas SQL:** verificación de transaccionalidad (`xmin`), índice único de cierre, restricciones y bloqueo `FOR UPDATE`.
+
 ## v1.2.0 · 2026-12-04
 - **Interfaz:** tablero por laboratorio con resumen de todos los laboratorios, indicadores (disponibles, fallas, en reparación, MTTR, pendientes), tarjetas de equipos con su estado, tabla de órdenes con **solo las acciones válidas para su estado**, historial con línea de tiempo y tiempos de reparación vs. fuera de servicio, vista histórica a una fecha/hora, botón para probar la idempotencia del cierre y modo "horas de la ficha".
 - **API:** `GET /api/v1/laboratorios` y `GET /api/v1/ordenes`; validación de coherencia temporal (422 si una acción tiene una hora anterior al último cambio de la orden o del equipo) y mensajes de 409 explicativos.

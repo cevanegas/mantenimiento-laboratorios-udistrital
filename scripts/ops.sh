@@ -7,6 +7,7 @@
 #   up [1|2]        Construye y levanta 1 réplica (por defecto) o 2 réplicas detrás de Caddy.
 #   migrar          Aplica migrations/001_init.sql (idempotente).
 #   datos           Reinicia datos: 3 equipos de la ficha (Lab-Redes-1) + 40 de carga (Lab-Carga).
+#   poblar [--dias N]  Crea 3 laboratorios de demostración y genera órdenes realistas por la API.
 #   pruebas         Unitarias + contrato + integración dentro del contenedor; guarda informe con el SHA.
 #   ficha           Ejecuta el caso de la ficha (08:00 → 10:30) por HTTP y guarda la evidencia.
 #   escala          Ejecuta las 4 corridas (1 y 2 réplicas × carga baja y alta) y genera la tabla.
@@ -81,6 +82,11 @@ EOF
     psql_db -q -f /migrations/002_seed.sql
     psql_db -q -f /migrations/003_carga.sql
     psql_db -c "SELECT laboratorio, count(*) AS equipos, count(*) FILTER (WHERE estado_actual='disponible') AS disponibles FROM equipos GROUP BY 1 ORDER BY 1;"
+    ;;
+
+  poblar)
+    psql_db -q -f /migrations/004_demo_laboratorios.sql
+    python3 scripts/poblar_demo.py --url "$URL" "$@"
     ;;
 
   pruebas)
@@ -163,6 +169,6 @@ EOF
     ;;
 
   *)
-    sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac
